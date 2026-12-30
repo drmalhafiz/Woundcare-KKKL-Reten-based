@@ -39,11 +39,17 @@
   <header>
     <div><strong>KKKL Wound Care service</strong> — Patients & Progress</div>
     <nav>
-      <select id="monthSelect" onchange="onMonthChange()">
+      <select id="monthSelect" onchange="onFilterChange()">
         <option value="JAN" selected>JAN</option><option value="FEB">FEB</option><option value="MAR">MAR</option>
         <option value="APR">APR</option><option value="MAY">MAY</option><option value="JUN">JUN</option>
         <option value="JUL">JUL</option><option value="AUG">AUG</option><option value="SEP">SEP</option>
         <option value="OCT">OCT</option><option value="NOV">NOV</option><option value="DEC">DEC</option>
+      </select>
+      <select id="yearSelect" onchange="onYearChange()">
+        <option value="2025">2025</option>
+        <option value="2026" selected>2026</option>
+        <option value="2027">2027</option>
+        <option value="ALL">All Years</option>
       </select>
       <button onclick="showView('public')">Public Dashboard</button>
       <button onclick="showView('admin')">Admin</button>
@@ -81,6 +87,7 @@
             <div class="row" style="margin-bottom:0;">
               <span id="tokenStatus" class="pill">Token: unset</span>
               <button class="secondary" onclick="setTokenInteractive()">Set Token</button>
+              <button class="secondary" onclick="clearTokenAndUi()">Clear Token</button>
               <button class="primary" onclick="loadAdmin()">Reload</button>
               <button class="secondary" onclick="logout()">Log Out</button>
             </div>
@@ -167,7 +174,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwviq8PwCr-yf6ctMkPHF2widCkf7vNsiD6w1Go74zMAHEkyAh4eq6gcbBqDJcIJOHL/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxREX-YtraNa5rhIEHlfUwQi1txVm-JGUmaw_uh42vseYW_Tv7oKxGfInCkt_IuqoM/exec';
     const TOKEN_KEY = 'kkkl_l8_token_v1';
     let memoryToken = '';
     let isAuthed = false;
@@ -206,6 +213,27 @@
       if (isAuthed) loadAdmin();
     }
 
+    function clearTokenAndUi() {
+      saveToken('');
+      showError('Token cleared. Click "Set Token" to enter CLINIC_TOKEN.');
+    }
+
+    function getSelectedYear() {
+      return document.getElementById('yearSelect')?.value || String(new Date().getFullYear());
+    }
+
+    function syncYearOptions(years) {
+      const sel = document.getElementById('yearSelect');
+      if (!sel || !Array.isArray(years) || !years.length) return;
+      const current = sel.value;
+      const merged = Array.from(new Set(['2025', '2026', '2027', ...years])).sort();
+      sel.innerHTML = [
+        ...merged.map(y => `<option value="${y}">${y}</option>`),
+        '<option value="ALL">All Years</option>'
+      ].join('');
+      sel.value = merged.includes(current) || current === 'ALL' ? current : merged[merged.length - 1];
+    }
+
     function showError(msg) {
       const el = document.getElementById('adminError');
       el.textContent = msg || '';
@@ -237,14 +265,24 @@
       document.getElementById('admin-login').classList.remove('hidden');
     }
 
-    function onMonthChange() {
+    function onFilterChange() {
       loadPublic();
       if (isAuthed) loadAdmin();
     }
 
+    function onYearChange() {
+      const yr = getSelectedYear();
+      if (yr !== 'ALL') {
+        ['newDate', 'progDate'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && !el.value) el.value = `${yr}-01-01`;
+        });
+      }
+      onFilterChange();
+    }
+
     function renderCharts(summary) {
-      const w = summary?.by_wound_type || {};
-      const s = summary?.by_solution || {};
+      const w = summary?.by_wound_type || {}, s = summary?.by_solution || {};
       woundChart?.destroy?.();
       solutionChart?.destroy?.();
       woundChart = new Chart(document.getElementById('woundChart'), {
@@ -259,12 +297,14 @@
 
     async function loadPublic() {
       const month = document.getElementById('monthSelect').value;
+      const year = getSelectedYear();
       if (!API_URL.includes('/exec')) { document.getElementById('publicBadge').textContent = 'Set API_URL'; return; }
       try {
-        const res = await fetch(`${API_URL}?action=public&month=${encodeURIComponent(month)}`, { redirect: 'follow' });
+        const res = await fetch(`${API_URL}?action=public&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`, { redirect: 'follow' });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
-        document.getElementById('publicBadge').textContent = `${data.month} · ${data.total_records} cases`;
+        syncYearOptions(data.years);
+        document.getElementById('publicBadge').textContent = `${data.month} ${data.year} · ${data.total_records} visits (${data.unique_patients} patients)`;
         renderCharts(data.summary);
       } catch (_) {
         document.getElementById('publicBadge').textContent = 'Error';
@@ -275,17 +315,20 @@
       showError('');
       updateTokenBadge();
       const month = document.getElementById('monthSelect').value;
+      const year = getSelectedYear();
       const token = getToken();
       if (!token) { showError('Missing CLINIC_TOKEN. Click "Set Token".'); return; }
       try {
-        const res = await fetch(`${API_URL}?action=lampiran8&month=${encodeURIComponent(month)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
+        const res = await fetch(`${API_URL}?action=lampiran8&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
         const data = await res.json();
         if (!data.ok) {
           if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
           throw new Error(data.error);
         }
+        syncYearOptions(data.years);
         records = data.records || [];
-        document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Rows: ${data.total_records}`;
+        const sheetTag = data.spreadsheet_id ? ` · Sheet: ${data.spreadsheet_id.slice(0, 8)}…` : '';
+        document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Year: ${data.year} · Visits: ${data.total_records} · Unique: ${data.unique_patients}${sheetTag}`;
         renderCharts(data.summary);
         renderTable();
       } catch (err) {
@@ -344,7 +387,7 @@
           <td><div class="thumbs">${imgs || '<span class="muted">—</span>'}</div></td>
           <td><button class="secondary small" onclick="fillProgressFromRow(${i})">Progress</button></td>
         </tr>`;
-      }).join('') || `<tr><td colspan="9" class="muted" style="text-align:center;">No records.</td></tr>`;
+      }).join('') || `<tr><td colspan="9" class="muted" style="text-align:center;">No records for this month/year.</td></tr>`;
 
       tbody.querySelectorAll('img[data-url]').forEach(img => hydratePhoto(img, img.dataset.url));
     }
@@ -413,13 +456,20 @@
           if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
           throw new Error(data.error);
         }
-        statusEl.textContent = `Saved to ${data.month} (Bil. ${data.bil}).`;
+        statusEl.textContent = `Saved to ${data.month} ${data.year} (Bil. ${data.bil}).`;
         if (!isNew) {
           document.getElementById('progNotes').value = '';
           document.getElementById('progPhoto').value = '';
           document.getElementById('progPhotoLabel').textContent = 'No photo';
         }
         document.getElementById('monthSelect').value = data.month;
+        if (data.year && document.getElementById('yearSelect').value !== 'ALL') {
+          const sel = document.getElementById('yearSelect');
+          if (!Array.from(sel.options).some(o => o.value === data.year)) {
+            sel.add(new Option(data.year, data.year));
+          }
+          sel.value = data.year;
+        }
         await loadAdmin();
         await loadPublic();
       } catch (err) {
