@@ -16,11 +16,12 @@
     .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; align-items: center; }
-    input, select, button.primary, button.secondary, label.upload-btn {
+    input, select, button.primary, button.secondary, button.danger, label.upload-btn {
       padding: 10px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; box-sizing: border-box;
     }
     button.primary { background: #0f766e; color: #fff; border: 0; cursor: pointer; font-weight: 600; }
     button.secondary { background: #e2e8f0; color: #0f172a; border: 0; cursor: pointer; font-weight: 600; }
+    button.danger { background: #dc2626; color: #fff; border: 0; cursor: pointer; font-weight: 600; }
     button.small { padding: 6px 10px; font-size: 12px; }
     label.upload-btn { background: #f0fdfa; color: #0f766e; border-color: #0f766e; cursor: pointer; font-weight: 600; }
     label.upload-btn input { display: none; }
@@ -33,6 +34,7 @@
     .hidden { display: none; }
     .thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
     .thumbs img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -46,9 +48,9 @@
         <option value="OCT">OCT</option><option value="NOV">NOV</option><option value="DEC">DEC</option>
       </select>
       <select id="yearSelect" onchange="onYearChange()">
-        <option value="2025">2025</option>
         <option value="2026" selected>2026</option>
         <option value="2027">2027</option>
+        <option value="2028">2028</option>
         <option value="ALL">All Years</option>
       </select>
       <button onclick="showView('public')">Public Dashboard</button>
@@ -219,19 +221,20 @@
     }
 
     function getSelectedYear() {
-      return document.getElementById('yearSelect')?.value || String(new Date().getFullYear());
+      return document.getElementById('yearSelect')?.value || '2026';
     }
 
     function syncYearOptions(years) {
       const sel = document.getElementById('yearSelect');
       if (!sel || !Array.isArray(years) || !years.length) return;
       const current = sel.value;
-      const merged = Array.from(new Set(['2025', '2026', '2027', ...years])).sort();
+      const filteredYears = years.filter(y => Number(y) >= 2026);
+      const merged = Array.from(new Set(['2026', '2027', '2028', ...filteredYears])).sort();
       sel.innerHTML = [
         ...merged.map(y => `<option value="${y}">${y}</option>`),
         '<option value="ALL">All Years</option>'
       ].join('');
-      sel.value = merged.includes(current) || current === 'ALL' ? current : merged[merged.length - 1];
+      sel.value = merged.includes(current) || current === 'ALL' ? current : '2026';
     }
 
     function showError(msg) {
@@ -368,6 +371,47 @@
       document.getElementById('progNotes').focus();
     }
 
+    async function deletePatientRow(idx) {
+      showError('');
+      const r = records[idx];
+      if (!r) return;
+      const token = getToken();
+      if (!token) { showError('Missing CLINIC_TOKEN. Click "Set Token".'); return; }
+
+      const ok = window.confirm(`Delete patient "${r.name}" (${r.ic_number}) — Bil. ${r.bil} on ${r.visit_date}?`);
+      if (!ok) return;
+
+      const month = document.getElementById('monthSelect').value;
+      const year = r.year || getSelectedYear();
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'delete_patient',
+            token,
+            month,
+            year,
+            bil: r.bil,
+            visit_date: r.visit_date,
+            name: r.name,
+            ic_number: r.ic_number
+          }),
+          redirect: 'follow'
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
+          throw new Error(data.error || 'Delete failed');
+        }
+        await loadAdmin();
+        await loadPublic();
+      } catch (err) {
+        showError(`Delete failed: ${err.message}`);
+      }
+    }
+
     function renderTable() {
       const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
       const filtered = records.map((r, i) => ({ r, i })).filter(({ r }) => !q || r.name.toLowerCase().includes(q) || r.ic_number.includes(q));
@@ -385,7 +429,12 @@
           <td>${r.visit_type}</td><td>${r.wound_type}</td><td>${r.outcome}</td>
           <td class="muted">${noteText}</td>
           <td><div class="thumbs">${imgs || '<span class="muted">—</span>'}</div></td>
-          <td><button class="secondary small" onclick="fillProgressFromRow(${i})">Progress</button></td>
+          <td>
+            <div class="actions">
+              <button class="secondary small" onclick="fillProgressFromRow(${i})">Progress</button>
+              <button class="danger small" onclick="deletePatientRow(${i})">Delete</button>
+            </div>
+          </td>
         </tr>`;
       }).join('') || `<tr><td colspan="9" class="muted" style="text-align:center;">No records for this month/year.</td></tr>`;
 
