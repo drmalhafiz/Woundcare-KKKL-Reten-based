@@ -184,6 +184,56 @@
     let woundChart, solutionChart;
     const photoCache = new Map();
 
+    const percentLabelPlugin = {
+      id: 'percentLabelPlugin',
+      afterDatasetsDraw(chart) {
+        const { ctx, data, config } = chart;
+        const dataset = data.datasets?.[0];
+        if (!dataset) return;
+
+        const values = (dataset.data || []).map(v => Number(v) || 0);
+        const total = values.reduce((sum, v) => sum + v, 0);
+        if (!total) return;
+
+        const meta = chart.getDatasetMeta(0);
+        ctx.save();
+        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        meta.data.forEach((el, idx) => {
+          const val = values[idx];
+          if (!val) return;
+          const pct = ((val / total) * 100).toFixed(1) + '%';
+          const pos = el.tooltipPosition();
+
+          if (config.type === 'bar') {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(pct, pos.x, Math.max(14, pos.y - 10));
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(pct, pos.x, pos.y);
+          }
+        });
+
+        ctx.restore();
+      }
+    };
+
+    function makePercentTooltip() {
+      return {
+        callbacks: {
+          label(ctx) {
+            const values = (ctx.dataset.data || []).map(v => Number(v) || 0);
+            const total = values.reduce((sum, v) => sum + v, 0);
+            const val = Number(ctx.raw) || 0;
+            const pct = total ? ((val / total) * 100).toFixed(1) : '0.0';
+            return `${ctx.label}: ${val} (${pct}%)`;
+          }
+        }
+      };
+    }
+
     function getToken() {
       try {
         const s = (sessionStorage.getItem(TOKEN_KEY) || '').trim();
@@ -290,11 +340,22 @@
       solutionChart?.destroy?.();
       woundChart = new Chart(document.getElementById('woundChart'), {
         type: 'bar',
-        data: { labels: Object.keys(w), datasets: [{ label: 'Jenis Luka', data: Object.values(w), backgroundColor: '#0f766e' }] }
+        plugins: [percentLabelPlugin],
+        data: { labels: Object.keys(w), datasets: [{ label: 'Jenis Luka', data: Object.values(w), backgroundColor: '#0f766e' }] },
+        options: {
+          responsive: true,
+          layout: { padding: { top: 22 } },
+          plugins: { legend: { display: false }, tooltip: makePercentTooltip() }
+        }
       });
       solutionChart = new Chart(document.getElementById('solutionChart'), {
         type: 'doughnut',
-        data: { labels: Object.keys(s), datasets: [{ label: 'Dressing', data: Object.values(s) }] }
+        plugins: [percentLabelPlugin],
+        data: { labels: Object.keys(s), datasets: [{ label: 'Dressing', data: Object.values(s) }] },
+        options: {
+          responsive: true,
+          plugins: { tooltip: makePercentTooltip() }
+        }
       });
     }
 
