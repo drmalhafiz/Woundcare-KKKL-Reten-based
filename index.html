@@ -79,7 +79,9 @@
               <div id="adminMeta" class="muted"></div>
             </div>
             <div class="row" style="margin-bottom:0;">
+              <span id="tokenStatus" class="pill">Token: unset</span>
               <button class="secondary" onclick="setTokenInteractive()">Set Token</button>
+              <button class="secondary" onclick="clearTokenAndUi()">Clear Token</button>
               <button class="primary" onclick="loadAdmin()">Reload Month</button>
               <button class="secondary" onclick="logout()">Log Out</button>
             </div>
@@ -156,6 +158,7 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbzQbYkUNin48H1mEfrh0OKILqbRujS4cPQbP1l9VvzVhgckRHJwvilVhD8PRimvsTuA/exec';
     const TOKEN_KEY = 'kkkl_l8_token_v1';
+    let memoryToken = '';
     let isAuthed = false;
     let records = [];
     let page = 1;
@@ -163,18 +166,44 @@
     let woundChart, solutionChart;
     const photoCache = new Map();
 
-    function getToken() { return (sessionStorage.getItem(TOKEN_KEY) || '').trim(); }
-    function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
-    function isApiReady() { return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(String(API_URL || '').trim()); }
+    function getToken() {
+      try {
+        const s = (sessionStorage.getItem(TOKEN_KEY) || '').trim();
+        if (s) { memoryToken = s; return s; }
+      } catch (_) {}
+      return memoryToken;
+    }
+
+    function saveToken(val) {
+      const clean = String(val || '').trim();
+      memoryToken = clean;
+      try {
+        if (clean) sessionStorage.setItem(TOKEN_KEY, clean);
+        else sessionStorage.removeItem(TOKEN_KEY);
+      } catch (_) {}
+      updateTokenBadge();
+    }
+
+    function updateTokenBadge() {
+      const t = getToken();
+      const el = document.getElementById('tokenStatus');
+      if (!el) return;
+      el.textContent = t ? `Token: set (${t.slice(0, 3)}…)` : 'Token: unset';
+    }
 
     function setTokenInteractive() {
-      const next = window.prompt('Enter CLINIC_TOKEN from Apps Script Properties:', getToken());
+      const next = window.prompt('Enter CLINIC_TOKEN (matches Apps Script Properties):', getToken());
       if (next === null) return;
-      const clean = next.trim();
-      if (clean) sessionStorage.setItem(TOKEN_KEY, clean);
-      else clearToken();
+      saveToken(next);
       if (isAuthed) loadAdmin();
     }
+
+    function clearTokenAndUi() {
+      saveToken('');
+      showError('Token cleared. Click "Set Token" to enter CLINIC_TOKEN.');
+    }
+
+    function isApiReady() { return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(String(API_URL || '').trim()); }
 
     function showError(msg) {
       const el = document.getElementById('adminError');
@@ -187,7 +216,7 @@
       document.getElementById('view-public').classList.toggle('hidden', v !== 'public');
       document.getElementById('view-admin').classList.toggle('hidden', v !== 'admin');
       if (v === 'public') loadPublic();
-      if (v === 'admin' && isAuthed) loadAdmin();
+      if (v === 'admin' && isAuthed) { updateTokenBadge(); loadAdmin(); }
     }
 
     function login() {
@@ -195,6 +224,7 @@
       const p = document.getElementById('pass').value;
       if (u === 'adminwound' && p === 'adminwoundkkkl') {
         isAuthed = true;
+        updateTokenBadge();
         if (!getToken()) setTokenInteractive();
         document.getElementById('admin-login').classList.add('hidden');
         document.getElementById('admin-portal').classList.remove('hidden');
@@ -204,7 +234,7 @@
 
     function logout() {
       isAuthed = false;
-      clearToken();
+      saveToken('');
       document.getElementById('user').value = '';
       document.getElementById('pass').value = '';
       document.getElementById('admin-portal').classList.add('hidden');
@@ -248,6 +278,7 @@
 
     async function loadAdmin() {
       showError('');
+      updateTokenBadge();
       const month = document.getElementById('monthSelect').value;
       if (!isApiReady()) { showError('Set API_URL in index.html first.'); return; }
       const token = getToken();
@@ -257,7 +288,7 @@
         const res = await fetch(`${API_URL}?action=lampiran8&month=${encodeURIComponent(month)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
         const data = await res.json();
         if (!data.ok) {
-          if (String(data.error).toLowerCase().includes('unauthorized')) clearToken();
+          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
           throw new Error(data.error || 'Load failed');
         }
         records = data.records || [];
@@ -276,10 +307,9 @@
 
     async function hydratePhoto(img, rawUrl) {
       const id = extractId(rawUrl);
-      if (!id) return;
-      if (photoCache.has(id)) { img.src = photoCache.get(id); return; }
       const token = getToken();
-      if (!token) return;
+      if (!id || !token) return;
+      if (photoCache.has(id)) { img.src = photoCache.get(id); return; }
       try {
         const res = await fetch(`${API_URL}?action=photo&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
         const data = await res.json();
@@ -383,7 +413,7 @@
         });
         const data = await res.json();
         if (!data.ok) {
-          if (String(data.error).toLowerCase().includes('unauthorized')) clearToken();
+          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
           throw new Error(data.error || 'Sync failed');
         }
         document.getElementById('syncStatus').textContent = `Synced to ${data.month} (Bil. ${data.bil}).`;
@@ -443,7 +473,7 @@
           });
           const data = await res.json();
           if (!data.ok) {
-            if (String(data.error).toLowerCase().includes('unauthorized')) clearToken();
+            if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
             throw new Error(data.error || 'Bulk import failed');
           }
           inserted += data.inserted || 0;
@@ -459,6 +489,7 @@
       }
     }
 
+    updateTokenBadge();
     loadPublic();
   </script>
 </body>
