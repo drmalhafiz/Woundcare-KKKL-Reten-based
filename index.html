@@ -116,6 +116,10 @@
                 <option>Antimicrobial Solution</option><option>Primary Dressing</option><option>Secondary Dressing</option>
               </select>
             </div>
+            <div class="row">
+              <label class="upload-btn">Photo <input id="newPhoto" type="file" accept="image/*" /></label>
+              <span id="newPhotoLabel" class="muted">No photo</span>
+            </div>
             <button class="primary" onclick="submitEntry('add_patient')">Add Patient to GS</button>
             <div id="newStatus" class="muted" style="margin-top:8px;"></div>
           </div>
@@ -183,6 +187,15 @@
     let records = [];
     let woundChart, solutionChart;
     const photoCache = new Map();
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     const percentLabelPlugin = {
       id: 'percentLabelPlugin',
@@ -392,7 +405,8 @@
         syncYearOptions(data.years);
         records = data.records || [];
         const sheetTag = data.spreadsheet_id ? ` · Sheet: ${data.spreadsheet_id.slice(0, 8)}…` : '';
-        document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Year: ${data.year} · Visits: ${data.total_records} · Unique: ${data.unique_patients}${sheetTag}`;
+        const buildTag = data.build ? ` · Build: ${data.build}` : '';
+        document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Year: ${data.year} · Visits: ${data.total_records} · Unique: ${data.unique_patients}${sheetTag}${buildTag}`;
         renderCharts(data.summary);
         renderTable();
       } catch (err) {
@@ -454,6 +468,7 @@
             token,
             month,
             year,
+            spreadsheet_id: r.spreadsheet_id || '',
             bil: r.bil,
             visit_date: r.visit_date,
             name: r.name,
@@ -482,13 +497,13 @@
         const latest = prog.slice(-1)[0];
         const noteText = latest ? `${latest.visit_date}: ${latest.notes || latest.outcome}` : '—';
         const imgs = prog.filter(p => p.photo_url).slice(-2).map(p =>
-          `<a href="${p.photo_url}" target="_blank" rel="noopener"><img data-url="${p.photo_url}" alt="photo" /></a>`
+          `<a href="${escapeHtml(p.photo_url)}" target="_blank" rel="noopener"><img data-url="${escapeHtml(p.photo_url)}" alt="photo" /></a>`
         ).join('');
         return `<tr>
-          <td>${r.bil}</td><td>${r.visit_date}</td>
-          <td><strong>${r.name}</strong><div class="muted">${r.ic_number}</div></td>
-          <td>${r.visit_type}</td><td>${r.wound_type}</td><td>${r.outcome}</td>
-          <td class="muted">${noteText}</td>
+          <td>${escapeHtml(r.bil)}</td><td>${escapeHtml(r.visit_date)}</td>
+          <td><strong>${escapeHtml(r.name)}</strong><div class="muted">${escapeHtml(r.ic_number)}</div></td>
+          <td>${escapeHtml(r.visit_type)}</td><td>${escapeHtml(r.wound_type)}</td><td>${escapeHtml(r.outcome)}</td>
+          <td class="muted">${escapeHtml(noteText)}</td>
           <td><div class="thumbs">${imgs || '<span class="muted">—</span>'}</div></td>
           <td>
             <div class="actions">
@@ -502,9 +517,28 @@
       tbody.querySelectorAll('img[data-url]').forEach(img => hydratePhoto(img, img.dataset.url));
     }
 
+    document.getElementById('newPhoto').addEventListener('change', e => {
+      document.getElementById('newPhotoLabel').textContent = e.target.files[0]?.name || 'No photo';
+    });
+
     document.getElementById('progPhoto').addEventListener('change', e => {
       document.getElementById('progPhotoLabel').textContent = e.target.files[0]?.name || 'No photo';
     });
+
+    function formatKlTimestamp(date = new Date()) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Kuala_Lumpur',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          hour12: false
+        }).formatToParts(date);
+        const map = Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
+        return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}:${map.second}`;
+      } catch (_) {
+        return date.toISOString().replace('T', ' ').slice(0, 19);
+      }
+    }
 
     async function stampToJpeg(file) {
       const bmp = await createImageBitmap(file);
@@ -515,7 +549,7 @@
       const ctx = c.getContext('2d');
       ctx.drawImage(bmp, 0, 0, c.width, c.height);
       bmp.close();
-      const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const stamp = formatKlTimestamp();
       ctx.fillStyle = 'rgba(15,23,42,0.75)';
       ctx.fillRect(c.width - 250, c.height - 38, 236, 28);
       ctx.fillStyle = '#fff';
@@ -544,7 +578,7 @@
       statusEl.textContent = 'Saving...';
 
       let photo_base64 = '', photo_mime = 'image/jpeg';
-      const file = !isNew && document.getElementById('progPhoto').files[0];
+      const file = document.getElementById(isNew ? 'newPhoto' : 'progPhoto').files[0];
       if (file) {
         const s = await stampToJpeg(file);
         photo_base64 = s.base64;
@@ -567,7 +601,10 @@
           throw new Error(data.error);
         }
         statusEl.textContent = `Saved to ${data.month} ${data.year} (Bil. ${data.bil}).`;
-        if (!isNew) {
+        if (isNew) {
+          document.getElementById('newPhoto').value = '';
+          document.getElementById('newPhotoLabel').textContent = 'No photo';
+        } else {
           document.getElementById('progNotes').value = '';
           document.getElementById('progPhoto').value = '';
           document.getElementById('progPhotoLabel').textContent = 'No photo';
