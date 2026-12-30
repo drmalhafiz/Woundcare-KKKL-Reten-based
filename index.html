@@ -129,8 +129,10 @@
                 <option>Antimicrobial Solution</option><option>Primary Dressing</option><option>Secondary Dressing</option>
               </select>
               <select id="progOutcome">
-                <option value="AKTIF">Aktif</option><option value="SEMBUH">Sembuh</option>
-                <option value="RUJUK KE HOSPITAL">Rujuk Ke Hospital</option><option value="KES CICIR">Kes Cicir</option>
+                <option value="AKTIF">Aktif</option>
+                <option value="SEMBUH">Sembuh</option>
+                <option value="RUJUK KE HOSPITAL">Rujuk Ke Hospital</option>
+                <option value="KES CICIR">Kes Cicir</option>
               </select>
             </div>
             <div class="row"><input id="progNotes" placeholder="Progress notes (e.g. slough reduced, granulation 70%)" style="width:100%" /></div>
@@ -153,7 +155,7 @@
               <thead>
                 <tr>
                   <th>Bil.</th><th>Tarikh</th><th>Nama & IC</th><th>Jenis</th>
-                  <th>Jenis Luka</th><th>Outcome</th><th>Progress Notes</th><th>Action</th>
+                  <th>Jenis Luka</th><th>Outcome</th><th>Progress Notes</th><th>Photos</th><th>Action</th>
                 </tr>
               </thead>
               <tbody id="recordsBody"></tbody>
@@ -174,37 +176,49 @@
     const photoCache = new Map();
 
     function getToken() {
-      try { const s = (sessionStorage.getItem(TOKEN_KEY) || '').trim(); if (s) { memoryToken = s; return s; } } catch (_) {}
+      try {
+        const s = (sessionStorage.getItem(TOKEN_KEY) || '').trim();
+        if (s) { memoryToken = s; return s; }
+      } catch (_) {}
       return memoryToken;
     }
+
     function saveToken(val) {
       const clean = String(val || '').trim();
       memoryToken = clean;
-      try { if (clean) sessionStorage.setItem(TOKEN_KEY, clean); else sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      try {
+        if (clean) sessionStorage.setItem(TOKEN_KEY, clean);
+        else sessionStorage.removeItem(TOKEN_KEY);
+      } catch (_) {}
       updateTokenBadge();
     }
+
     function updateTokenBadge() {
       const t = getToken();
       const el = document.getElementById('tokenStatus');
-      if (el) el.textContent = t ? `Token: set (${t.slice(0,3)}…)` : 'Token: unset';
+      if (el) el.textContent = t ? `Token: set (${t.slice(0, 3)}…)` : 'Token: unset';
     }
+
     function setTokenInteractive() {
       const next = window.prompt('Enter CLINIC_TOKEN:', getToken());
       if (next === null) return;
       saveToken(next);
       if (isAuthed) loadAdmin();
     }
+
     function showError(msg) {
       const el = document.getElementById('adminError');
       el.textContent = msg || '';
       el.classList.toggle('hidden', !msg);
     }
+
     function showView(v) {
       document.getElementById('view-public').classList.toggle('hidden', v !== 'public');
       document.getElementById('view-admin').classList.toggle('hidden', v !== 'admin');
       if (v === 'public') loadPublic();
       if (v === 'admin' && isAuthed) loadAdmin();
     }
+
     function login() {
       if (document.getElementById('user').value.trim() === 'adminwound' && document.getElementById('pass').value === 'adminwoundkkkl') {
         isAuthed = true;
@@ -215,46 +229,89 @@
         loadAdmin();
       }
     }
+
     function logout() {
-      isAuthed = false; saveToken('');
+      isAuthed = false;
+      saveToken('');
       document.getElementById('admin-portal').classList.add('hidden');
       document.getElementById('admin-login').classList.remove('hidden');
     }
-    function onMonthChange() { loadPublic(); if (isAuthed) loadAdmin(); }
+
+    function onMonthChange() {
+      loadPublic();
+      if (isAuthed) loadAdmin();
+    }
 
     function renderCharts(summary) {
-      const w = summary?.by_wound_type || {}, s = summary?.by_solution || {};
-      woundChart?.destroy?.(); solutionChart?.destroy?.();
-      woundChart = new Chart(document.getElementById('woundChart'), { type: 'bar', data: { labels: Object.keys(w), datasets: [{ label: 'Jenis Luka', data: Object.values(w), backgroundColor: '#0f766e' }] } });
-      solutionChart = new Chart(document.getElementById('solutionChart'), { type: 'doughnut', data: { labels: Object.keys(s), datasets: [{ label: 'Dressing', data: Object.values(s) }] } });
+      const w = summary?.by_wound_type || {};
+      const s = summary?.by_solution || {};
+      woundChart?.destroy?.();
+      solutionChart?.destroy?.();
+      woundChart = new Chart(document.getElementById('woundChart'), {
+        type: 'bar',
+        data: { labels: Object.keys(w), datasets: [{ label: 'Jenis Luka', data: Object.values(w), backgroundColor: '#0f766e' }] }
+      });
+      solutionChart = new Chart(document.getElementById('solutionChart'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(s), datasets: [{ label: 'Dressing', data: Object.values(s) }] }
+      });
     }
 
     async function loadPublic() {
       const month = document.getElementById('monthSelect').value;
       if (!API_URL.includes('/exec')) { document.getElementById('publicBadge').textContent = 'Set API_URL'; return; }
       try {
-        const res = await fetch(`${API_URL}?action=public&month=${month}`, { redirect: 'follow' });
+        const res = await fetch(`${API_URL}?action=public&month=${encodeURIComponent(month)}`, { redirect: 'follow' });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
         document.getElementById('publicBadge').textContent = `${data.month} · ${data.total_records} cases`;
         renderCharts(data.summary);
-      } catch (_) { document.getElementById('publicBadge').textContent = 'Error'; }
+      } catch (_) {
+        document.getElementById('publicBadge').textContent = 'Error';
+      }
     }
 
     async function loadAdmin() {
-      showError(''); updateTokenBadge();
+      showError('');
+      updateTokenBadge();
       const month = document.getElementById('monthSelect').value;
       const token = getToken();
       if (!token) { showError('Missing CLINIC_TOKEN. Click "Set Token".'); return; }
       try {
-        const res = await fetch(`${API_URL}?action=lampiran8&month=${month}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
+        const res = await fetch(`${API_URL}?action=lampiran8&month=${encodeURIComponent(month)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
         const data = await res.json();
-        if (!data.ok) { if (String(data.error).toLowerCase().includes('unauthorized')) saveToken(''); throw new Error(data.error); }
+        if (!data.ok) {
+          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
+          throw new Error(data.error);
+        }
         records = data.records || [];
         document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Rows: ${data.total_records}`;
         renderCharts(data.summary);
         renderTable();
-      } catch (err) { showError(`Load failed: ${err.message}`); }
+      } catch (err) {
+        showError(`Load failed: ${err.message}`);
+      }
+    }
+
+    function extractId(url) {
+      const m = String(url || '').match(/\/d\/([-\w]{15,})|[?&]id=([-\w]{15,})/);
+      return m ? (m[1] || m[2]) : '';
+    }
+
+    async function hydratePhoto(img, rawUrl) {
+      const id = extractId(rawUrl);
+      const token = getToken();
+      if (!id || !token) return;
+      if (photoCache.has(id)) { img.src = photoCache.get(id); return; }
+      try {
+        const res = await fetch(`${API_URL}?action=photo&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
+        const data = await res.json();
+        if (data.ok && data.base64) {
+          const url = `data:${data.mime || 'image/jpeg'};base64,${data.base64}`;
+          photoCache.set(id, url);
+          img.src = url;
+        }
+      } catch (_) {}
     }
 
     function fillProgressFromRow(idx) {
@@ -271,17 +328,25 @@
     function renderTable() {
       const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
       const filtered = records.map((r, i) => ({ r, i })).filter(({ r }) => !q || r.name.toLowerCase().includes(q) || r.ic_number.includes(q));
-      document.getElementById('recordsBody').innerHTML = filtered.slice(0, 100).map(({ r, i }) => {
-        const latest = (r.progress || []).slice(-1)[0];
+      const tbody = document.getElementById('recordsBody');
+      tbody.innerHTML = filtered.slice(0, 100).map(({ r, i }) => {
+        const prog = r.progress || [];
+        const latest = prog.slice(-1)[0];
         const noteText = latest ? `${latest.visit_date}: ${latest.notes || latest.outcome}` : '—';
+        const imgs = prog.filter(p => p.photo_url).slice(-2).map(p =>
+          `<a href="${p.photo_url}" target="_blank" rel="noopener"><img data-url="${p.photo_url}" alt="photo" /></a>`
+        ).join('');
         return `<tr>
           <td>${r.bil}</td><td>${r.visit_date}</td>
           <td><strong>${r.name}</strong><div class="muted">${r.ic_number}</div></td>
           <td>${r.visit_type}</td><td>${r.wound_type}</td><td>${r.outcome}</td>
           <td class="muted">${noteText}</td>
+          <td><div class="thumbs">${imgs || '<span class="muted">—</span>'}</div></td>
           <td><button class="secondary small" onclick="fillProgressFromRow(${i})">Progress</button></td>
         </tr>`;
-      }).join('') || `<tr><td colspan="8" class="muted" style="text-align:center;">No records.</td></tr>`;
+      }).join('') || `<tr><td colspan="9" class="muted" style="text-align:center;">No records.</td></tr>`;
+
+      tbody.querySelectorAll('img[data-url]').forEach(img => hydratePhoto(img, img.dataset.url));
     }
 
     document.getElementById('progPhoto').addEventListener('change', e => {
@@ -292,12 +357,17 @@
       const bmp = await createImageBitmap(file);
       const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas');
-      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.width = Math.round(bmp.width * scale);
+      c.height = Math.round(bmp.height * scale);
       const ctx = c.getContext('2d');
-      ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      bmp.close();
       const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
-      ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(c.width - 250, c.height - 38, 236, 28);
-      ctx.fillStyle = '#fff'; ctx.font = '600 15px system-ui,sans-serif'; ctx.fillText(stamp, c.width - 240, c.height - 19);
+      ctx.fillStyle = 'rgba(15,23,42,0.75)';
+      ctx.fillRect(c.width - 250, c.height - 38, 236, 28);
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 15px system-ui,sans-serif';
+      ctx.fillText(stamp, c.width - 240, c.height - 19);
       const dataUrl = c.toDataURL('image/jpeg', 0.86);
       return { base64: dataUrl.split(',')[1], mime: 'image/jpeg' };
     }
@@ -322,22 +392,40 @@
 
       let photo_base64 = '', photo_mime = 'image/jpeg';
       const file = !isNew && document.getElementById('progPhoto').files[0];
-      if (file) { const s = await stampToJpeg(file); photo_base64 = s.base64; photo_mime = s.mime; }
+      if (file) {
+        const s = await stampToJpeg(file);
+        photo_base64 = s.base64;
+        photo_mime = s.mime;
+      }
 
       try {
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, token, name, ic_number: ic, visit_date: visitDate, wound_type: woundType, solution, outcome, notes, photo_base64, photo_mime }),
+          body: JSON.stringify({
+            action, token, name, ic_number: ic, visit_date: visitDate,
+            wound_type: woundType, solution, outcome, notes, photo_base64, photo_mime
+          }),
           redirect: 'follow'
         });
         const data = await res.json();
-        if (!data.ok) { if (String(data.error).toLowerCase().includes('unauthorized')) saveToken(''); throw new Error(data.error); }
+        if (!data.ok) {
+          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
+          throw new Error(data.error);
+        }
         statusEl.textContent = `Saved to ${data.month} (Bil. ${data.bil}).`;
-        if (!isNew) { document.getElementById('progNotes').value = ''; document.getElementById('progPhoto').value = ''; document.getElementById('progPhotoLabel').textContent = 'No photo'; }
+        if (!isNew) {
+          document.getElementById('progNotes').value = '';
+          document.getElementById('progPhoto').value = '';
+          document.getElementById('progPhotoLabel').textContent = 'No photo';
+        }
         document.getElementById('monthSelect').value = data.month;
-        await loadAdmin(); await loadPublic();
-      } catch (err) { showError(`Save failed: ${err.message}`); statusEl.textContent = ''; }
+        await loadAdmin();
+        await loadPublic();
+      } catch (err) {
+        showError(`Save failed: ${err.message}`);
+        statusEl.textContent = '';
+      }
     }
 
     updateTokenBadge();
