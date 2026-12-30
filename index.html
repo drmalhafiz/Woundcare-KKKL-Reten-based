@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KKKL Lampiran 8 — Wound Care Portal</title>
+  <title>KKKL Wound Care service — Patient & Progress Portal</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; background: #f4f7f6; color: #1b262c; }
@@ -12,32 +12,32 @@
     nav button, nav select { padding: 8px 12px; border: 0; border-radius: 6px; font-weight: 600; }
     nav select { background: #fff; color: #0f172a; }
     nav button { cursor: pointer; }
-    .container { max-width: 1140px; margin: 24px auto; padding: 0 16px; }
+    .container { max-width: 1160px; margin: 24px auto; padding: 0 16px; }
     .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; align-items: center; }
-    input, select, textarea, button.primary, button.secondary, label.upload-btn {
+    input, select, button.primary, button.secondary, label.upload-btn {
       padding: 10px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; box-sizing: border-box;
     }
     button.primary { background: #0f766e; color: #fff; border: 0; cursor: pointer; font-weight: 600; }
     button.secondary { background: #e2e8f0; color: #0f172a; border: 0; cursor: pointer; font-weight: 600; }
-    button.secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.small { padding: 6px 10px; font-size: 12px; }
     label.upload-btn { background: #f0fdfa; color: #0f766e; border-color: #0f766e; cursor: pointer; font-weight: 600; }
     label.upload-btn input { display: none; }
     .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #e0f2fe; color: #0369a1; }
-    .banner-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+    .banner-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 6px; margin-top: 12px; font-size: 13px; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    table { width: 100%; border-collapse: collapse; min-width: 780px; }
     th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: left; vertical-align: top; }
     .muted { color: #64748b; font-size: 13px; }
     .hidden { display: none; }
     .thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .thumbs img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer; }
+    .thumbs img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; }
   </style>
 </head>
 <body>
   <header>
-    <div><strong>KKKL Lampiran 8</strong> — Wound Care Integration</div>
+    <div><strong>KKKL Wound Care service</strong> — Patients & Progress</div>
     <nav>
       <select id="monthSelect" onchange="onMonthChange()">
         <option value="JAN" selected>JAN</option><option value="FEB">FEB</option><option value="MAR">MAR</option>
@@ -54,7 +54,7 @@
     <section id="view-public">
       <div class="card">
         <div class="row" style="justify-content:space-between;">
-          <h2 style="margin:0;">Aggregate Lampiran 8 Summary</h2>
+          <h2 style="margin:0;">Aggregate Summary</h2>
           <span id="publicBadge" class="pill">Loading...</span>
         </div>
         <div class="grid">
@@ -75,76 +75,85 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;margin-bottom:0;">
             <div>
-              <h2 style="margin:0;">Lampiran 8 Admin</h2>
+              <h2 style="margin:0;">KKKL Wound Care service Portal</h2>
               <div id="adminMeta" class="muted"></div>
             </div>
             <div class="row" style="margin-bottom:0;">
               <span id="tokenStatus" class="pill">Token: unset</span>
               <button class="secondary" onclick="setTokenInteractive()">Set Token</button>
-              <button class="secondary" onclick="clearTokenAndUi()">Clear Token</button>
-              <button class="primary" onclick="loadAdmin()">Reload Month</button>
+              <button class="primary" onclick="loadAdmin()">Reload</button>
               <button class="secondary" onclick="logout()">Log Out</button>
             </div>
           </div>
-          <div id="adminError" class="banner-err hidden" style="margin-top:12px;"></div>
+          <div id="adminError" class="banner-err hidden"></div>
         </div>
 
-        <div class="card">
-          <h3>Log & Sync Entry to Lampiran 8</h3>
-          <div class="row">
-            <input id="ptName" placeholder="Patient Name" />
-            <input id="ptIc" maxlength="12" placeholder="12-digit IC" oninput="this.value = this.value.replace(/\D+/g,'').slice(0,12)" style="width:170px" />
-            <input id="visitDate" type="date" />
-            <select id="woundType">
-              <option>Traumatic</option><option>Diabetic Ulcer</option><option>Surgical Wounds</option>
-              <option>Surgical Site Infection (SSI)</option><option>Pressure Injury</option><option>Burns</option>
-              <option>Vascular Ulcer</option><option>Cancer Wound</option><option>Atypical Wounds</option><option>Others</option>
-            </select>
-            <select id="solution">
-              <option>Non Antiseptic Solution</option><option>Antiseptic Solution</option>
-              <option>Antimicrobial Solution</option><option>Primary Dressing</option><option>Secondary Dressing</option>
-            </select>
-            <select id="outcome">
-              <option value="AKTIF">Aktif</option><option value="SEMBUH">Sembuh</option>
-              <option value="RUJUK KE HOSPITAL">Rujuk Ke Hospital</option><option value="KES CICIR">Kes Cicir</option>
-            </select>
+        <div class="grid">
+          <div class="card">
+            <h3>Add New Patient (KES BARU)</h3>
+            <div class="row"><input id="newName" placeholder="Full Name" style="width:100%" /></div>
+            <div class="row">
+              <input id="newIc" maxlength="14" placeholder="IC Number" oninput="this.value=this.value.replace(/\D+/g,'').slice(0,14)" style="flex:1" />
+              <input id="newDate" type="date" />
+            </div>
+            <div class="row">
+              <select id="newWound" style="flex:1">
+                <option>Traumatic</option><option>Diabetic Ulcer</option><option>Surgical Wounds</option>
+                <option>Surgical Site Infection (SSI)</option><option>Pressure Injury</option><option>Burns</option>
+                <option>Vascular Ulcer</option><option>Cancer Wound</option><option>Atypical Wounds</option><option>Others</option>
+              </select>
+              <select id="newSolution" style="flex:1">
+                <option>Non Antiseptic Solution</option><option>Antiseptic Solution</option>
+                <option>Antimicrobial Solution</option><option>Primary Dressing</option><option>Secondary Dressing</option>
+              </select>
+            </div>
+            <button class="primary" onclick="submitEntry('add_patient')">Add Patient to GS</button>
+            <div id="newStatus" class="muted" style="margin-top:8px;"></div>
           </div>
-          <div class="row">
-            <label class="upload-btn">Upload Photo <input id="photoInput" type="file" accept="image/*" /></label>
-            <span id="photoLabel" class="muted">No photo</span>
-            <button id="syncBtn" class="primary" onclick="syncEntry()">Sync to Lampiran 8</button>
-          </div>
-          <div id="syncStatus" class="muted"></div>
-        </div>
 
-        <div class="card">
-          <h3>Bulk Import Names (Paste / CSV)</h3>
-          <div class="muted" style="margin-bottom:8px;">
-            Format per line: <code>MONTH, DATE, NAME, IC, WOUND_TYPE, SOLUTION, OUTCOME</code>
-          </div>
-          <textarea id="bulkInput" rows="5" style="width:100%;font-family:monospace;font-size:12px;" placeholder="Paste rows here when ready to import..."></textarea>
-          <div class="row" style="margin-top:10px;">
-            <button id="bulkImportBtn" class="primary" onclick="runBulkImport()">Import All Rows</button>
-            <span id="bulkStatus" class="muted"></span>
+          <div class="card">
+            <h3>Record Progress (Kes Ulangan)</h3>
+            <div class="row"><input id="progName" placeholder="Patient Name" style="width:100%" /></div>
+            <div class="row">
+              <input id="progIc" maxlength="14" placeholder="IC Number" oninput="this.value=this.value.replace(/\D+/g,'').slice(0,14)" style="flex:1" />
+              <input id="progDate" type="date" />
+            </div>
+            <div class="row">
+              <select id="progWound" style="flex:1">
+                <option>Traumatic</option><option>Diabetic Ulcer</option><option>Surgical Wounds</option>
+                <option>Surgical Site Infection (SSI)</option><option>Pressure Injury</option><option>Burns</option>
+                <option>Vascular Ulcer</option><option>Cancer Wound</option><option>Atypical Wounds</option><option>Others</option>
+              </select>
+              <select id="progSolution" style="flex:1">
+                <option>Non Antiseptic Solution</option><option>Antiseptic Solution</option>
+                <option>Antimicrobial Solution</option><option>Primary Dressing</option><option>Secondary Dressing</option>
+              </select>
+              <select id="progOutcome">
+                <option value="AKTIF">Aktif</option><option value="SEMBUH">Sembuh</option>
+                <option value="RUJUK KE HOSPITAL">Rujuk Ke Hospital</option><option value="KES CICIR">Kes Cicir</option>
+              </select>
+            </div>
+            <div class="row"><input id="progNotes" placeholder="Progress notes (e.g. slough reduced, granulation 70%)" style="width:100%" /></div>
+            <div class="row">
+              <label class="upload-btn">Photo <input id="progPhoto" type="file" accept="image/*" /></label>
+              <span id="progPhotoLabel" class="muted">No photo</span>
+              <button class="primary" onclick="submitEntry('record_progress')">Save Progress</button>
+            </div>
+            <div id="progStatus" class="muted"></div>
           </div>
         </div>
 
         <div class="card">
           <div class="row" style="justify-content:space-between;">
-            <h3 style="margin:0;">Monthly Records</h3>
-            <div class="row" style="margin-bottom:0;">
-              <input id="searchBox" type="search" placeholder="Search name or IC..." oninput="page=1;renderTable()" />
-              <button class="secondary" id="prevBtn" onclick="page=Math.max(1,page-1);renderTable()">Prev</button>
-              <span id="pageLabel" class="muted">Page 1</span>
-              <button class="secondary" id="nextBtn" onclick="page++;renderTable()">Next</button>
-            </div>
+            <h3 style="margin:0;">Patient List & Latest Progress</h3>
+            <input id="searchBox" type="search" placeholder="Search name or IC..." oninput="renderTable()" />
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Bil.</th><th>Tarikh</th><th>Nama & IC</th><th>Jenis</th>
-                  <th>Jenis Luka</th><th>Dressing</th><th>Outcome</th><th>Photos</th>
+                  <th>Jenis Luka</th><th>Outcome</th><th>Progress Notes</th><th>Action</th>
                 </tr>
               </thead>
               <tbody id="recordsBody"></tbody>
@@ -156,73 +165,48 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzQbYkUNin48H1mEfrh0OKILqbRujS4cPQbP1l9VvzVhgckRHJwvilVhD8PRimvsTuA/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwviq8PwCr-yf6ctMkPHF2widCkf7vNsiD6w1Go74zMAHEkyAh4eq6gcbBqDJcIJOHL/exec';
     const TOKEN_KEY = 'kkkl_l8_token_v1';
     let memoryToken = '';
     let isAuthed = false;
     let records = [];
-    let page = 1;
-    const pageSize = 15;
     let woundChart, solutionChart;
     const photoCache = new Map();
 
     function getToken() {
-      try {
-        const s = (sessionStorage.getItem(TOKEN_KEY) || '').trim();
-        if (s) { memoryToken = s; return s; }
-      } catch (_) {}
+      try { const s = (sessionStorage.getItem(TOKEN_KEY) || '').trim(); if (s) { memoryToken = s; return s; } } catch (_) {}
       return memoryToken;
     }
-
     function saveToken(val) {
       const clean = String(val || '').trim();
       memoryToken = clean;
-      try {
-        if (clean) sessionStorage.setItem(TOKEN_KEY, clean);
-        else sessionStorage.removeItem(TOKEN_KEY);
-      } catch (_) {}
+      try { if (clean) sessionStorage.setItem(TOKEN_KEY, clean); else sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
       updateTokenBadge();
     }
-
     function updateTokenBadge() {
       const t = getToken();
       const el = document.getElementById('tokenStatus');
-      if (!el) return;
-      el.textContent = t ? `Token: set (${t.slice(0, 3)}…)` : 'Token: unset';
+      if (el) el.textContent = t ? `Token: set (${t.slice(0,3)}…)` : 'Token: unset';
     }
-
     function setTokenInteractive() {
-      const next = window.prompt('Enter CLINIC_TOKEN (matches Apps Script Properties):', getToken());
+      const next = window.prompt('Enter CLINIC_TOKEN:', getToken());
       if (next === null) return;
       saveToken(next);
       if (isAuthed) loadAdmin();
     }
-
-    function clearTokenAndUi() {
-      saveToken('');
-      showError('Token cleared. Click "Set Token" to enter CLINIC_TOKEN.');
-    }
-
-    function isApiReady() { return /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(String(API_URL || '').trim()); }
-
     function showError(msg) {
       const el = document.getElementById('adminError');
-      if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
-      el.textContent = msg;
-      el.classList.remove('hidden');
+      el.textContent = msg || '';
+      el.classList.toggle('hidden', !msg);
     }
-
     function showView(v) {
       document.getElementById('view-public').classList.toggle('hidden', v !== 'public');
       document.getElementById('view-admin').classList.toggle('hidden', v !== 'admin');
       if (v === 'public') loadPublic();
-      if (v === 'admin' && isAuthed) { updateTokenBadge(); loadAdmin(); }
+      if (v === 'admin' && isAuthed) loadAdmin();
     }
-
     function login() {
-      const u = document.getElementById('user').value.trim();
-      const p = document.getElementById('pass').value;
-      if (u === 'adminwound' && p === 'adminwoundkkkl') {
+      if (document.getElementById('user').value.trim() === 'adminwound' && document.getElementById('pass').value === 'adminwoundkkkl') {
         isAuthed = true;
         updateTokenBadge();
         if (!getToken()) setTokenInteractive();
@@ -231,262 +215,129 @@
         loadAdmin();
       }
     }
-
     function logout() {
-      isAuthed = false;
-      saveToken('');
-      document.getElementById('user').value = '';
-      document.getElementById('pass').value = '';
+      isAuthed = false; saveToken('');
       document.getElementById('admin-portal').classList.add('hidden');
       document.getElementById('admin-login').classList.remove('hidden');
     }
-
-    function onMonthChange() {
-      page = 1;
-      loadPublic();
-      if (isAuthed) loadAdmin();
-    }
+    function onMonthChange() { loadPublic(); if (isAuthed) loadAdmin(); }
 
     function renderCharts(summary) {
-      const w = summary?.by_wound_type || {};
-      const s = summary?.by_solution || {};
-      woundChart?.destroy?.();
-      solutionChart?.destroy?.();
-      woundChart = new Chart(document.getElementById('woundChart'), {
-        type: 'bar',
-        data: { labels: Object.keys(w), datasets: [{ label: 'Jenis Luka', data: Object.values(w), backgroundColor: '#0f766e' }] }
-      });
-      solutionChart = new Chart(document.getElementById('solutionChart'), {
-        type: 'doughnut',
-        data: { labels: Object.keys(s), datasets: [{ label: 'Dressing / Solution', data: Object.values(s) }] }
-      });
+      const w = summary?.by_wound_type || {}, s = summary?.by_solution || {};
+      woundChart?.destroy?.(); solutionChart?.destroy?.();
+      woundChart = new Chart(document.getElementById('woundChart'), { type: 'bar', data: { labels: Object.keys(w), datasets: [{ label: 'Jenis Luka', data: Object.values(w), backgroundColor: '#0f766e' }] } });
+      solutionChart = new Chart(document.getElementById('solutionChart'), { type: 'doughnut', data: { labels: Object.keys(s), datasets: [{ label: 'Dressing', data: Object.values(s) }] } });
     }
 
     async function loadPublic() {
       const month = document.getElementById('monthSelect').value;
-      if (!isApiReady()) { document.getElementById('publicBadge').textContent = 'Set API_URL'; return; }
+      if (!API_URL.includes('/exec')) { document.getElementById('publicBadge').textContent = 'Set API_URL'; return; }
       try {
-        const res = await fetch(`${API_URL}?action=public&month=${encodeURIComponent(month)}`, { redirect: 'follow' });
+        const res = await fetch(`${API_URL}?action=public&month=${month}`, { redirect: 'follow' });
         const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Failed');
+        if (!data.ok) throw new Error(data.error);
         document.getElementById('publicBadge').textContent = `${data.month} · ${data.total_records} cases`;
         renderCharts(data.summary);
-      } catch (_) {
-        document.getElementById('publicBadge').textContent = 'Error';
-      }
+      } catch (_) { document.getElementById('publicBadge').textContent = 'Error'; }
     }
 
     async function loadAdmin() {
-      showError('');
-      updateTokenBadge();
+      showError(''); updateTokenBadge();
       const month = document.getElementById('monthSelect').value;
-      if (!isApiReady()) { showError('Set API_URL in index.html first.'); return; }
       const token = getToken();
       if (!token) { showError('Missing CLINIC_TOKEN. Click "Set Token".'); return; }
-
       try {
-        const res = await fetch(`${API_URL}?action=lampiran8&month=${encodeURIComponent(month)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
+        const res = await fetch(`${API_URL}?action=lampiran8&month=${month}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
         const data = await res.json();
-        if (!data.ok) {
-          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
-          throw new Error(data.error || 'Load failed');
-        }
+        if (!data.ok) { if (String(data.error).toLowerCase().includes('unauthorized')) saveToken(''); throw new Error(data.error); }
         records = data.records || [];
-        document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Total rows: ${data.total_records}`;
+        document.getElementById('adminMeta').textContent = `Tab: ${data.month} · Rows: ${data.total_records}`;
         renderCharts(data.summary);
         renderTable();
-      } catch (err) {
-        showError(`Admin load failed: ${err.message}`);
-      }
+      } catch (err) { showError(`Load failed: ${err.message}`); }
     }
 
-    function extractId(url) {
-      const m = String(url || '').match(/\/d\/([-\w]{15,})|[?&]id=([-\w]{15,})/);
-      return m ? (m[1] || m[2]) : '';
-    }
-
-    async function hydratePhoto(img, rawUrl) {
-      const id = extractId(rawUrl);
-      const token = getToken();
-      if (!id || !token) return;
-      if (photoCache.has(id)) { img.src = photoCache.get(id); return; }
-      try {
-        const res = await fetch(`${API_URL}?action=photo&id=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}`, { redirect: 'follow' });
-        const data = await res.json();
-        if (data.ok && data.base64) {
-          const url = `data:${data.mime || 'image/jpeg'};base64,${data.base64}`;
-          photoCache.set(id, url);
-          img.src = url;
-        }
-      } catch (_) {}
+    function fillProgressFromRow(idx) {
+      const r = records[idx];
+      if (!r) return;
+      document.getElementById('progName').value = r.name;
+      document.getElementById('progIc').value = r.ic_number;
+      document.getElementById('progWound').value = r.wound_type || 'Others';
+      document.getElementById('progSolution').value = r.solution || 'Non Antiseptic Solution';
+      document.getElementById('progOutcome').value = r.outcome || 'AKTIF';
+      document.getElementById('progNotes').focus();
     }
 
     function renderTable() {
       const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
-      const filtered = records.filter(r => !q || r.name.toLowerCase().includes(q) || r.ic_number.includes(q));
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-      page = Math.min(page, totalPages);
-      const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-      document.getElementById('pageLabel').textContent = `Page ${page} of ${totalPages}`;
-      document.getElementById('prevBtn').disabled = page <= 1;
-      document.getElementById('nextBtn').disabled = page >= totalPages;
-
-      const tbody = document.getElementById('recordsBody');
-      tbody.innerHTML = slice.map(r => {
-        const imgs = (r.photos || []).map(p =>
-          `<a href="${p.photo_url}" target="_blank" rel="noopener"><img data-url="${p.photo_url}" alt="photo" /></a>`
-        ).join('');
-        return `
-          <tr>
-            <td>${r.bil}</td><td>${r.visit_date}</td>
-            <td><strong>${r.name}</strong><div class="muted">${r.ic_number}</div></td>
-            <td>${r.visit_type}</td><td>${r.wound_type}</td><td>${r.solution}</td><td>${r.outcome}</td>
-            <td><div class="thumbs">${imgs || '<span class="muted">—</span>'}</div></td>
-          </tr>
-        `;
+      const filtered = records.map((r, i) => ({ r, i })).filter(({ r }) => !q || r.name.toLowerCase().includes(q) || r.ic_number.includes(q));
+      document.getElementById('recordsBody').innerHTML = filtered.slice(0, 100).map(({ r, i }) => {
+        const latest = (r.progress || []).slice(-1)[0];
+        const noteText = latest ? `${latest.visit_date}: ${latest.notes || latest.outcome}` : '—';
+        return `<tr>
+          <td>${r.bil}</td><td>${r.visit_date}</td>
+          <td><strong>${r.name}</strong><div class="muted">${r.ic_number}</div></td>
+          <td>${r.visit_type}</td><td>${r.wound_type}</td><td>${r.outcome}</td>
+          <td class="muted">${noteText}</td>
+          <td><button class="secondary small" onclick="fillProgressFromRow(${i})">Progress</button></td>
+        </tr>`;
       }).join('') || `<tr><td colspan="8" class="muted" style="text-align:center;">No records.</td></tr>`;
-
-      tbody.querySelectorAll('img[data-url]').forEach(img => hydratePhoto(img, img.dataset.url));
     }
 
-    document.getElementById('photoInput').addEventListener('change', e => {
-      const f = e.target.files[0];
-      document.getElementById('photoLabel').textContent = f ? f.name : 'No photo';
+    document.getElementById('progPhoto').addEventListener('change', e => {
+      document.getElementById('progPhotoLabel').textContent = e.target.files[0]?.name || 'No photo';
     });
 
     async function stampToJpeg(file) {
       const bmp = await createImageBitmap(file);
       const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas');
-      c.width = Math.round(bmp.width * scale);
-      c.height = Math.round(bmp.height * scale);
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
       const ctx = c.getContext('2d');
-      ctx.drawImage(bmp, 0, 0, c.width, c.height);
-      bmp.close();
+      ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
       const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
-      ctx.fillStyle = 'rgba(15,23,42,0.75)';
-      ctx.fillRect(c.width - 250, c.height - 38, 236, 28);
-      ctx.fillStyle = '#fff';
-      ctx.font = '600 15px system-ui,sans-serif';
-      ctx.fillText(stamp, c.width - 240, c.height - 19);
+      ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(c.width - 250, c.height - 38, 236, 28);
+      ctx.fillStyle = '#fff'; ctx.font = '600 15px system-ui,sans-serif'; ctx.fillText(stamp, c.width - 240, c.height - 19);
       const dataUrl = c.toDataURL('image/jpeg', 0.86);
       return { base64: dataUrl.split(',')[1], mime: 'image/jpeg' };
     }
 
-    async function syncEntry() {
+    async function submitEntry(action) {
       showError('');
-      const name = document.getElementById('ptName').value.trim();
-      const ic = document.getElementById('ptIc').value.trim();
-      if (!name || ic.length < 6) { document.getElementById('syncStatus').textContent = 'Enter patient name and IC.'; return; }
       const token = getToken();
       if (!token) { showError('Missing CLINIC_TOKEN. Click "Set Token".'); return; }
 
-      const btn = document.getElementById('syncBtn');
-      btn.disabled = true;
-      document.getElementById('syncStatus').textContent = 'Syncing...';
+      const isNew = action === 'add_patient';
+      const name = document.getElementById(isNew ? 'newName' : 'progName').value.trim();
+      const ic = document.getElementById(isNew ? 'newIc' : 'progIc').value.trim();
+      const visitDate = document.getElementById(isNew ? 'newDate' : 'progDate').value || '';
+      const woundType = document.getElementById(isNew ? 'newWound' : 'progWound').value;
+      const solution = document.getElementById(isNew ? 'newSolution' : 'progSolution').value;
+      const outcome = isNew ? 'AKTIF' : document.getElementById('progOutcome').value;
+      const notes = isNew ? 'New patient registered' : document.getElementById('progNotes').value.trim();
+      const statusEl = document.getElementById(isNew ? 'newStatus' : 'progStatus');
+
+      if (!name || ic.length < 6) { statusEl.textContent = 'Enter name and IC.'; return; }
+      statusEl.textContent = 'Saving...';
+
+      let photo_base64 = '', photo_mime = 'image/jpeg';
+      const file = !isNew && document.getElementById('progPhoto').files[0];
+      if (file) { const s = await stampToJpeg(file); photo_base64 = s.base64; photo_mime = s.mime; }
 
       try {
-        let photo_base64 = '', photo_mime = 'image/jpeg';
-        const file = document.getElementById('photoInput').files[0];
-        if (file) {
-          const stamped = await stampToJpeg(file);
-          photo_base64 = stamped.base64;
-          photo_mime = stamped.mime;
-        }
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'sync_lampiran8',
-            token,
-            name,
-            ic_number: ic,
-            visit_date: document.getElementById('visitDate').value || '',
-            wound_type: document.getElementById('woundType').value,
-            solution: document.getElementById('solution').value,
-            outcome: document.getElementById('outcome').value,
-            photo_base64,
-            photo_mime
-          }),
+          body: JSON.stringify({ action, token, name, ic_number: ic, visit_date: visitDate, wound_type: woundType, solution, outcome, notes, photo_base64, photo_mime }),
           redirect: 'follow'
         });
         const data = await res.json();
-        if (!data.ok) {
-          if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
-          throw new Error(data.error || 'Sync failed');
-        }
-        document.getElementById('syncStatus').textContent = `Synced to ${data.month} (Bil. ${data.bil}).`;
+        if (!data.ok) { if (String(data.error).toLowerCase().includes('unauthorized')) saveToken(''); throw new Error(data.error); }
+        statusEl.textContent = `Saved to ${data.month} (Bil. ${data.bil}).`;
+        if (!isNew) { document.getElementById('progNotes').value = ''; document.getElementById('progPhoto').value = ''; document.getElementById('progPhotoLabel').textContent = 'No photo'; }
         document.getElementById('monthSelect').value = data.month;
-        document.getElementById('photoInput').value = '';
-        document.getElementById('photoLabel').textContent = 'No photo';
-        await loadAdmin();
-        await loadPublic();
-      } catch (err) {
-        showError(`Sync failed: ${err.message}`);
-        document.getElementById('syncStatus').textContent = '';
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    function parseBulkLines(raw) {
-      const defaultMonth = document.getElementById('monthSelect').value || 'JAN';
-      return String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
-        const parts = line.includes('\t') ? line.split('\t') : line.split(',');
-        const c = parts.map(x => x.trim());
-        const hasMonth = /^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)$/i.test(c[0] || '');
-        const offset = hasMonth ? 1 : 0;
-        return {
-          month: (hasMonth ? c[0] : defaultMonth).toUpperCase(),
-          visit_date: c[offset] || '',
-          name: c[offset + 1] || '',
-          ic_number: (c[offset + 2] || '').replace(/\D+/g, ''),
-          wound_type: c[offset + 3] || 'Others',
-          solution: c[offset + 4] || 'Non Antiseptic Solution',
-          outcome: (c[offset + 5] || 'AKTIF').toUpperCase()
-        };
-      });
-    }
-
-    async function runBulkImport() {
-      showError('');
-      const token = getToken();
-      if (!token) { showError('Missing CLINIC_TOKEN. Click "Set Token".'); return; }
-      const records = parseBulkLines(document.getElementById('bulkInput').value);
-      if (!records.length) { document.getElementById('bulkStatus').textContent = 'Paste at least one row first.'; return; }
-
-      const btn = document.getElementById('bulkImportBtn');
-      const status = document.getElementById('bulkStatus');
-      btn.disabled = true;
-      let inserted = 0, skipped = 0;
-
-      try {
-        for (let i = 0; i < records.length; i += 150) {
-          const chunk = records.slice(i, i + 150);
-          status.textContent = `Importing ${Math.min(i + chunk.length, records.length)} / ${records.length}...`;
-          const res = await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'bulk_import_lampiran8', token, dedupe: true, records: chunk }),
-            redirect: 'follow'
-          });
-          const data = await res.json();
-          if (!data.ok) {
-            if (String(data.error).toLowerCase().includes('unauthorized')) saveToken('');
-            throw new Error(data.error || 'Bulk import failed');
-          }
-          inserted += data.inserted || 0;
-          skipped += data.skipped || 0;
-        }
-        status.textContent = `Done: ${inserted} inserted, ${skipped} duplicates skipped.`;
-        await loadAdmin();
-        await loadPublic();
-      } catch (err) {
-        showError(`Bulk import error: ${err.message}`);
-      } finally {
-        btn.disabled = false;
-      }
+        await loadAdmin(); await loadPublic();
+      } catch (err) { showError(`Save failed: ${err.message}`); statusEl.textContent = ''; }
     }
 
     updateTokenBadge();
